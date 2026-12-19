@@ -3,7 +3,13 @@ import string
 from typing import Dict, List, Any, Iterator, Optional, Tuple
 
 from model.classes import GraphGenModel, NodeDef, EdgeDef
-from model.classes import IntType, FloatType, StringType, EnumType, BoolType, DateType
+from model.classes import IntType, FloatType, StringType, EnumType, BoolType, DateType, UNBOUNDED_CAP
+
+
+class GenerationError(Exception):
+    pass
+
+
 #zahteva pip install exrex
 def generate_value(prop_type, index, rng):
 
@@ -86,11 +92,159 @@ def generate_nodes(node, count, rng, batch_size= 5000):
         yield batch
 
 
-def generate_edges(edge, source_ids, target_ids, rng, sharing_mode = "Shared", batch_size = 5000):
+def _generate_covering_edges(edge, source_ids, target_ids, rng, sharing_mode="Shared", batch_size=5000):
+    card = edge.cardinality
+    min_edges = card.min if card else 1
+    max_edges = (
+        card.max if card and not card.is_unbounded()
+        else UNBOUNDED_CAP
+    ) if card else 1
+
+    source_count = len(source_ids)
+    target_count = len(target_ids)
+
+    if source_count == 0:
+        if target_count:
+            raise GenerationError(
+                f"Covering edge '{edge.name}' has {target_count} targets but 0 sources"
+            )
+        return
+
+    if sharing_mode == "NotShared":
+        if target_count < min_edges * source_count:
+            raise GenerationError(
+                f"Covering edge '{edge.name}' NotShared is infeasible: "
+                f"{source_count} sources * minimum {min_edges} = "
+                f"{min_edges * source_count} required targets, but only "
+                f"{target_count} targets exist"
+            )
+        if target_count > max_edges * source_count:
+            raise GenerationError(
+                f"Covering edge '{edge.name}' NotShared is infeasible: "
+                f"{target_count} targets exceed {max_edges * source_count} capacity "
+                f"({source_count} sources * maximum {max_edges}); "
+                f"change percentages or cardinality"
+            )
+
+        shuffled_targets = list(target_ids)
+        rng.shuffle(shuffled_targets)
+
+        counts = [min_edges] * source_count
+        remaining = target_count - min_edges * source_count
+        source_order = list(range(source_count))
+        rng.shuffle(source_order)
+
+        while remaining:
+            placed_extra = False
+            for source_index in source_order:
+                if remaining == 0:
+                    break
+                if counts[source_index] < max_edges:
+                    counts[source_index] += 1
+                    remaining -= 1
+                    placed_extra = True
+            if not placed_extra:
+                break
+
+        batch = []
+        target_offset = 0
+        for source_index, source_id in enumerate(source_ids):
+            count = counts[source_index]
+            for target_id in shuffled_targets[target_offset:target_offset + count]:
+                record = {
+                    "from": source_id,
+                    "to": target_id,
+                    **generate_node_properties(edge, source_index, rng),
+                }
+                batch.append(record)
+                if len(batch) >= batch_size:
+                    yield batch
+                    batch = []
+            target_offset += count
+
+    else:
+        if target_count == 0:
+            return
+
+        if target_count > max_edges * source_count:
+            raise GenerationError(
+                f"Covering edge '{edge.name}' Shared is infeasible: "
+                f"{target_count} targets exceed {max_edges * source_count} capacity "
+                f"({source_count} sources * maximum {max_edges}); "
+                f"change percentages or cardinality"
+            )
+
+        shuffled_sources = list(range(source_count))
+        rng.shuffle(shuffled_sources)
+        shuffled_targets = list(target_ids)
+        rng.shuffle(shuffled_targets)
+
+        counts = [0] * source_count
+        assigned_targets = [set() for _ in range(source_count)]
+        covered_target_indices = set()
+        source_cursor = 0
+
+        for target_index in range(target_count):
+            while counts[shuffled_sources[source_cursor]] >= max_edges:
+                source_cursor = (source_cursor + 1) % source_count
+            source_index = shuffled_sources[source_cursor]
+            assigned_targets[source_index].add(target_index)
+            covered_target_indices.add(target_index)
+            counts[source_index] += 1
+            source_cursor = (source_cursor + 1) % source_count
+
+        remaining_pool = [
+            target_index for target_index in range(target_count)
+            if target_index not in covered_target_indices
+        ]
+        desired_counts = [rng.randint(min_edges, max_edges) for _ in range(source_count)]
+        rng.shuffle(remaining_pool)
+
+        batch = []
+        # Shared covering only needs every target assigned once. Extra target edges
+        # are added below to satisfy the source cardinality range.
+        remaining_cursor = 0
+        for source_index in range(source_count):
+            target_cursor = rng.randrange(target_count) if target_count else 0
+            while counts[source_index] < desired_counts[source_index] \
+                    and counts[source_index] < target_count:
+                target_index = target_cursor % target_count
+                target_cursor += 1
+                if target_index not in assigned_targets[source_index]:
+                    assigned_targets[source_index].add(target_index)
+                    counts[source_index] += 1
+
+        for source_index, source_id in enumerate(source_ids):
+            for target_index in assigned_targets[source_index]:
+                record = {
+                    "from": source_id,
+                    "to": shuffled_targets[target_index],
+                    **generate_node_properties(edge, source_index, rng),
+                }
+                batch.append(record)
+                if len(batch) >= batch_size:
+                    yield batch
+                    batch = []
+
+    if batch:
+        yield batch
+
+
+def generate_edges(edge, source_ids, target_ids, rng, sharing_mode="Shared", batch_size=5000):
+    if edge.is_covering():
+        yield from _generate_covering_edges(
+            edge, source_ids, target_ids, rng,
+            sharing_mode=sharing_mode,
+            batch_size=batch_size,
+        )
+        return
 
     card = edge.cardinality
     min_edges = card.min if card else 1
-    max_edges = (card.max if card and not card.is_unbounded() else 5) if card else 1
+    max_edges = (
+        card.max if card and not card.is_unbounded()
+        else UNBOUNDED_CAP
+    ) if card else 1
 
     no_self_loop = edge.no_self_loop()
     acyclic = edge.is_acyclic()
@@ -209,9 +363,45 @@ def generate_dataset_streaming(model, seed= None, batch_size= 5000):
 
         node_ids_by_type[node.name] = ids_accum
 
+    height_starts = None
+    height_lengths = None
+    height_roots = None
+    height_edge = _height_self_edge(model)
+
+    if model.spec is not None and model.spec.height is not None and height_edge is not None:
+        layer_type = height_edge.source.name
+        height_starts, height_lengths, height_roots = _plan_height_chains(
+            model,
+            node_ids_by_type.get(layer_type, []),
+            rng,
+        )
+
     for edge in model.edges:
+        if height_edge is not None and edge is height_edge:
+            layer_ids = node_ids_by_type.get(height_edge.source.name, [])
+            for batch in _generate_height_next_edges(
+                height_edge,
+                layer_ids,
+                height_starts,
+                height_lengths,
+                rng,
+                batch_size,
+            ):
+                yield ("edge", height_edge.name, batch)
+            continue
+
         source_ids = node_ids_by_type.get(edge.source.name, [])
         target_ids = node_ids_by_type.get(edge.target.name, [])
+
+        if (
+            height_edge is not None
+            and edge.target is not None
+            and edge.target.name == height_edge.source.name
+            and edge.source is not None
+            and edge.source.name != height_edge.source.name
+        ):
+            target_ids = height_roots
+
         sharing_mode = _sharing_mode_for(model, edge)
 
         for batch in generate_edges(
@@ -234,14 +424,126 @@ def generate_dataset(model, seed = None, batch_size = 5000):
         nodes_by_type[node.name] = all_records
         node_ids_by_type[node.name] = [r["_id"] for r in all_records]
 
+    height_starts = None
+    height_lengths = None
+    height_roots = None
+    height_edge = _height_self_edge(model)
+
+    if model.spec is not None and model.spec.height is not None and height_edge is not None:
+        layer_type = height_edge.source.name
+        height_starts, height_lengths, height_roots = _plan_height_chains(
+            model,
+            node_ids_by_type.get(layer_type, []),
+            rng,
+        )
+
     edges_by_type: Dict[str, List[Dict]] = {}
     for edge in model.edges:
+        if height_edge is not None and edge is height_edge:
+            all_edges = []
+            layer_ids = node_ids_by_type.get(height_edge.source.name, [])
+            for batch in _generate_height_next_edges(
+                height_edge,
+                layer_ids,
+                height_starts,
+                height_lengths,
+                rng,
+                batch_size,
+            ):
+                all_edges.extend(batch)
+            edges_by_type[edge.name] = all_edges
+            continue
+
         source_ids = node_ids_by_type.get(edge.source.name, [])
         target_ids = node_ids_by_type.get(edge.target.name, [])
 
-        all_edges = []
-        for batch in generate_edges(edge, source_ids, target_ids, rng, batch_size):
-            all_edges.extend(batch)
+        if (
+            height_edge is not None
+            and edge.target is not None
+            and edge.target.name == height_edge.source.name
+            and edge.source is not None
+            and edge.source.name != height_edge.source.name
+        ):
+            target_ids = height_roots
+
+        if model.spec is not None and model.spec.height is not None:
+            sharing_mode = _sharing_mode_for(model, edge)
+            all_edges = []
+            for batch in generate_edges(
+                edge,
+                source_ids,
+                target_ids,
+                rng,
+                sharing_mode=sharing_mode,
+                batch_size=batch_size,
+            ):
+                all_edges.extend(batch)
+        else:
+            all_edges = []
+            sharing_mode = _sharing_mode_for(model, edge)
+            for batch in generate_edges(
+                edge,
+                source_ids,
+                target_ids,
+                rng,
+                sharing_mode=sharing_mode,
+                batch_size=batch_size,
+            ):
+                all_edges.extend(batch)
+
         edges_by_type[edge.name] = all_edges
 
     return {"nodes": nodes_by_type, "edges": edges_by_type}
+
+def _height_self_edge(model):
+    if model.spec is None or model.spec.height is None:
+        return None
+
+    matches = [
+        edge for edge in model.edges
+        if edge.source is not None
+        and edge.target is not None
+        and edge.source.name == edge.target.name
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _plan_height_chains(model, layer_ids, rng):
+    height = model.spec.height
+    starts = []
+    lengths = []
+    i = 0
+
+    while i < len(layer_ids):
+        start = i
+        length = min(
+            rng.randint(height.effective_min(), height.max),
+            len(layer_ids) - i,
+        )
+        starts.append(start)
+        lengths.append(length)
+        i += length
+
+    roots = [layer_ids[start] for start in starts]
+    return starts, lengths, roots
+
+
+def _generate_height_next_edges(edge, layer_ids, starts, lengths, rng, batch_size):
+    batch = []
+
+    for chain_index, start in enumerate(starts):
+        length = lengths[chain_index]
+        for j in range(length - 1):
+            record = {
+                "from": layer_ids[start + j],
+                "to": layer_ids[start + j + 1],
+                **generate_node_properties(edge, start + j, rng),
+            }
+            batch.append(record)
+
+            if len(batch) >= batch_size:
+                yield batch
+                batch = []
+
+    if batch:
+        yield batch

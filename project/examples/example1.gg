@@ -1,21 +1,43 @@
 schema:
     node User:
-        properties:
-            name: string(pattern="user_{id}")
-            active: bool
-
     node Namespace:
+    node Chart:
+    node ChartVersion:
+    node Layer:
         properties:
-            name: string(pattern="ns_{id}")
-            quota: int(range=1..100)
-            sth: datetime
+            kind: enum("stored_procedure", "trigger", "dataspace", "event")
+    node Entrypoint:
+        properties:
+            kind: enum("entrypoint", "cmd")
 
     edge OWNS:
         from User to Namespace
         cardinality: 1..3
+        constraint: covering
+    edge NAMESPACE_CHART:
+        from Namespace to Chart
+        cardinality: 1..3
+        constraint: covering
+    edge CONTAINS:
+        from Chart to ChartVersion
+        cardinality: 1..3
+        constraint: covering
+    edge USES_LAYER:
+        from ChartVersion to Layer
+        cardinality: 1..2
+        constraint: covering
+    edge NEXT:
+        from Layer to Layer
+        cardinality: 0..1
+        constraint: acyclic no_self_loop
+    edge CALLS:
+        from Entrypoint to Layer
+        cardinality: 1..1
 
 generate:
     GENERATE 100
-    FOR MongoDB
-    WHERE 40% User, 60% Namespace
-    USE OWNS: Shared
+    FOR Neo4j
+    WHERE 4% User, 8% Namespace, 16% Chart, 32% ChartVersion, 30% Layer, 10% Entrypoint
+    USE OWNS: NotShared, NAMESPACE_CHART: NotShared, CONTAINS: NotShared, USES_LAYER: Shared
+    HEIGHT 3..5
+    INDEX true

@@ -86,12 +86,12 @@ def build_index_queries(model):
     for edge in model.edges:
         table_name = _junction_table_name(edge)
         queries.append(
-            f'CREATE INDEX IF NOT EXISTS idx_{table_name}_source '
-            f'ON "{table_name}" (source_id)'
+            f'CREATE INDEX IF NOT EXISTS idx_{table_name}_source_hash '
+            f'ON "{table_name}" USING HASH (source_id)'
         )
         queries.append(
-            f'CREATE INDEX IF NOT EXISTS idx_{table_name}_target '
-            f'ON "{table_name}" (target_id)'
+            f'CREATE INDEX IF NOT EXISTS idx_{table_name}_target_hash '
+            f'ON "{table_name}" USING HASH (target_id)'
         )
     return queries
 

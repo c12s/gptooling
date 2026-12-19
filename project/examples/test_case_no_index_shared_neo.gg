@@ -1,0 +1,73 @@
+schema:
+    node User:
+    node Namespace:
+    node Chart:
+    node ChartVersion:
+
+    node Layer:
+        properties:
+            kind: enum("stored_procedure", "trigger", "dataspace", "event")
+            id: string(pattern="3f2b8c1e-5d4a-4e6b-9a7c-{id}")
+            name: string(pattern="layer_{id}")
+            image: string(pattern="registry.local/app_{id}:v1")
+            prefix: string(pattern="pfx_{id}")
+            labels: enum("tier=frontend", "tier=backend", "env=prod", "env=dev")
+            disableVirtualization: bool
+            runDetached: bool
+            removeOnStop: bool
+            memory: enum("128Mi", "256Mi", "512Mi", "1Gi", "2G")
+            kernelArgs: enum("console=ttyS0", "quiet", "noapic")
+            networks: enum("network1:172.100.0.2", "network2:172.100.0.3")
+            ports: enum("8000:8000", "8080:80", "9000:9000")
+            volumes: enum("./data:./data", "./logs:./logs")
+            targets: enum("qemu/x86_64", "qemu/arm64", "xen/x86_64", "firecracker/x86_64")
+            envVars: enum("MODE=production", "MODE=development", "LOG_LEVEL=debug")
+            path: string(pattern="/data/source_{id}")
+            resourceName: string(pattern="resource_{id}")
+            sourceType: enum("file", "folder")
+            description: string(pattern="description_{id}")
+            topic: string(pattern="topic_{id}")
+
+    node Entrypoint:
+        properties:
+            kind: enum("entrypoint", "cmd")
+
+    edge OWNS:
+        from User to Namespace
+        cardinality: 1..3
+        constraint: covering
+
+    edge NAMESPACE_CHART:
+        from Namespace to Chart
+        cardinality: 1..3
+        constraint: covering
+
+    edge CONTAINS:
+        from Chart to ChartVersion
+        cardinality: 1..3
+        constraint: covering
+
+    edge USES_LAYER:
+        from ChartVersion to Layer
+        cardinality: 1..2
+        constraint: covering
+
+    edge NEXT:
+        from Layer to Layer
+        cardinality: 0..1
+        constraint: acyclic no_self_loop
+        properties:
+            linkType: enum("hard", "soft", "event")
+
+    edge CALLS:
+        from Entrypoint to Layer
+        cardinality: 1..1
+
+generate:
+    GENERATE 100
+    FOR Neo4j
+    WHERE 2% User, 4% Namespace, 8% Chart, 12% ChartVersion, 60% Layer, 14% Entrypoint
+    USE OWNS: NotShared, NAMESPACE_CHART: NotShared, CONTAINS: NotShared, USES_LAYER: Shared
+    HEIGHT 3..5
+    INDEX false
+

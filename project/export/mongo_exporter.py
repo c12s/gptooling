@@ -40,6 +40,7 @@ def export_to_files(
     model,
     dataset_stream,
     output_dir,
+    add_index=False,
 ):
     os.makedirs(output_dir, exist_ok=True)
 
@@ -76,6 +77,17 @@ def export_to_files(
         for f in open_files.values():
             f.close()
 
+    if add_index:
+        index_specs = []
+        for collection_name, index_spec in build_index_specs(model):
+            index_specs.append({
+                "collection": collection_name,
+                "keys": index_spec,
+            })
+        index_path = os.path.join(output_dir, "indexes.json")
+        with open(index_path, "w", encoding="utf-8") as f:
+            json.dump(index_specs, f, indent=2)
+
     print(f"JSON files are saved in: {output_dir}/")
 
 def run_against_mongo(
@@ -84,6 +96,7 @@ def run_against_mongo(
     uri,
     db_name,
     add_index = False,
+    clear_existing = True,
 ) -> None:
 
     edge_lookup = {e.name: e for e in model.edges}
@@ -91,6 +104,15 @@ def run_against_mongo(
     db = client[db_name]
 
     try:
+        generated_collections = {node.name for node in model.nodes}
+        generated_collections.update(
+            _edge_collection_name(edge) for edge in model.edges
+        )
+
+        if clear_existing:
+            for collection_name in generated_collections:
+                db[collection_name].drop()
+
         if add_index:
             for collection_name, index_spec in build_index_specs(model):
                 db[collection_name].create_index(index_spec)

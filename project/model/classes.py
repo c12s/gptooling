@@ -1,5 +1,8 @@
 from typing import List, Optional, Union
 
+UNBOUNDED_CAP = 5
+
+
 class IntType:
     def __init__(self, parent=None, min=None, max=None):
         self.parent = parent
@@ -131,6 +134,9 @@ class EdgeDef:
     def no_self_loop(self):
         return 'no_self_loop' in self.constraints
 
+    def is_covering(self):
+        return 'covering' in self.constraints
+
     def __repr__(self):
         return (
             f"EdgeDef(name={self.name!r}, "
@@ -185,6 +191,19 @@ class SharingSpec:
         )
 
 
+class HeightDef:
+    def __init__(self, parent=None, min=0, max=None):
+        self.parent = parent
+        self.min = min
+        self.max = max
+
+    def effective_min(self):
+        return max(self.min, 1)
+
+    def __repr__(self):
+        return f"HeightDef(min={self.min}, max={self.max})"
+
+
 class GenerateSpec:
     def __init__(
         self,
@@ -193,6 +212,9 @@ class GenerateSpec:
         targets=None,
         percentages=None,
         sharing=None,
+        height=None,
+        index=False,
+        add_index=None,
         Index=None,
     ):
         self.parent = parent
@@ -200,7 +222,9 @@ class GenerateSpec:
         self.targets = targets if targets is not None else []
         self.percentages = percentages if percentages is not None else []
         self.sharing = sharing if sharing is not None else []
-        self.add_index = bool(Index)
+        self.height = height
+        self.index = bool(index)
+        self.add_index = self.index or (bool(add_index) if add_index is not None else bool(Index))
 
     def percentage_for(self, node_name):
         for p in self.percentages:
@@ -218,7 +242,7 @@ class GenerateSpec:
         return (
             f"GenerateSpec(total={self.total}, targets={self.targets}, "
             f"percentages={self.percentages}, sharing={self.sharing}, "
-            f"add_index={self.add_index})"
+            f"height={self.height}, index={self.index})"
         )
 
 class GraphGenModel:

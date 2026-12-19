@@ -1,4 +1,3 @@
-
 from typing import Dict, List, Any, Iterator, Tuple
 from neo4j import GraphDatabase
 #Zahteva: pip install neo4j
@@ -45,8 +44,7 @@ def build_index_queries(model):
         )
     return queries
 
-def export_to_file(model, dataset_stream, output_path):
-    add_index =True
+def export_to_file(model, dataset_stream, output_path, add_index=False):
     edge_lookup = {e.name: e for e in model.edges}
 
     with open(output_path, "w", encoding="utf-8") as f:
@@ -60,7 +58,7 @@ def export_to_file(model, dataset_stream, output_path):
         for kind, type_name, batch in dataset_stream:
             if kind == "node":
                 query, params = build_node_query(type_name, batch)
-                f.write(f"// batch with{len(batch)} - {type_name}\n")
+                f.write(f"// batch with {len(batch)} - {type_name}\n")
                 f.write(f":params {params!r}\n")
                 f.write(query + ";\n\n")
             else:
@@ -74,8 +72,7 @@ def export_to_file(model, dataset_stream, output_path):
 
     print(f"Queries are saved into: {output_path}")
 
-def run_against_neo4j(model, dataset_stream, uri, user, password):
-    add_index = True
+def run_against_neo4j(model, dataset_stream, uri, user, password, add_index=False):
     edge_lookup = {e.name: e for e in model.edges}
     driver = GraphDatabase.driver(uri, auth=(user, password))
 

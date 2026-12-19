@@ -1,6 +1,6 @@
 from textx import metamodel_from_file
 from model.classes import (PropertyDef, NodeDef, CardinalityDef, EdgeDef,
-    DataAmount, ClassPercentage, SharingSpec, GenerateSpec, GraphGenModel,
+    DataAmount, ClassPercentage, SharingSpec, GenerateSpec, HeightDef, GraphGenModel,
     IntType, FloatType, StringType, EnumType, BoolType, DateType
 )
 from interpreter.validator import validate_model, ValidationError
@@ -13,29 +13,38 @@ from export.postgres_exporter import run_against_postgres
 from export.neo4j_exporter import export_to_file as neo4j_export_to_file
 from export.postgres_exporter import export_to_file as postgres_export_to_file
 import time
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+MONGO_URI = "mongodb://localhost:27017"
+MONGO_DB_NAME = "graphgen_test"
+NEO4J_URI = "neo4j://127.0.0.1:7687"
+NEO4J_USER = "neo4j"
+NEO4J_PASSWORD = "graphgen"
+POSTGRES_DSN = "dbname=graphgen user=postgres password=postgres host=localhost"
 
 EXPORTERS = {
     "MongoDB": {
         "to_file": lambda model, stream, output_path, add_index: mongo_export_to_files(
-            model, stream, output_path
+            model, stream, output_path, add_index=add_index
         ),
         "to_db": lambda model, stream, add_index: run_against_mongo(
             model, stream,
-            uri="mongodb://localhost:27017",
-            db_name="graphgen_test",  #ovo treba prilagoditi svojoj bazi
+            uri=MONGO_URI,
+            db_name=MONGO_DB_NAME,
             add_index=add_index,
         ),
     },
 
-    "Neo4J": {
+    "Neo4j": {
         "to_file": lambda model, stream, output_path, add_index: neo4j_export_to_file(
             model, stream, output_path, add_index=add_index
         ),
         "to_db": lambda model, stream, add_index: run_against_neo4j(
             model, stream,
-            uri="neo4j://127.0.0.1:7687",
-            user="neo4j", #ovo treba prilagoditi svojoj bazi
-            password="graphgen",
+            uri=NEO4J_URI,
+            user=NEO4J_USER,
+            password=NEO4J_PASSWORD,
             add_index=add_index,
         ),
     },
@@ -46,11 +55,24 @@ EXPORTERS = {
         ),
         "to_db": lambda model, stream, add_index: run_against_postgres(
             model, stream,
-            dsn="dbname=graphgen user=postgres password=postgres host=localhost", #ovo treba prilagoditi svojoj bazi
+            dsn=POSTGRES_DSN,
             add_index=add_index,
         ),
     },
 }
+
+
+def load_model(model_path):
+    mm = metamodel_from_file(
+        str(PROJECT_ROOT / "grammar" / "graphGenBase.tx"),
+        classes=[
+            GraphGenModel, NodeDef, PropertyDef,
+            IntType, FloatType, StringType, EnumType, BoolType, DateType,
+            EdgeDef, CardinalityDef, DataAmount, GenerateSpec,
+            ClassPercentage, SharingSpec, HeightDef,
+        ]
+    )
+    return mm.model_from_file(str(model_path))
 
 
 def measure_generation(model, seed=42, batch_size=10):
@@ -112,44 +134,42 @@ def export_for_targets(model, targets, output_dir="output", seed=42,
 
 
 def main():
-    mm = metamodel_from_file(
-        "grammar/graphGenBase.tx",
-        classes=[
-            GraphGenModel, NodeDef, PropertyDef,
-            IntType, FloatType, StringType, EnumType, BoolType, DateType,
-            EdgeDef, CardinalityDef, DataAmount, GenerateSpec,
-            ClassPercentage, SharingSpec,
-        ]
-    )
+    test_cases = sorted((PROJECT_ROOT / "examples").glob("test_case*neo.gg"))
+    if not test_cases:
+        raise FileNotFoundError(
+            f"No test_case files ending with 'neo.gg' found in {PROJECT_ROOT / 'examples'}"
+        )
 
-    model = mm.model_from_file("examples/example1.gg")
+    for test_case in test_cases:
+        model = load_model(test_case)
 
-    print("\nMODEL:")
-    print(model)
+        print(f"\nTEST CASE: {test_case.name}")
+        print("\nMODEL:")
+        print(model)
 
-    try:
-        validate_model(model)
-        print("Model is valid.\n")
-    except ValidationError as e:
-        print(e)
-        raise SystemExit(1)
+        try:
+            validate_model(model)
+            print("Model is valid.\n")
+        except ValidationError as e:
+            print(e)
+            raise SystemExit(1)
 
-    print("=" * 50)
-    print("TEST: only generating")
-    print("=" * 50)
-    measure_generation(model, seed=42, batch_size=10)
+        print("=" * 50)
+        print("TEST: only generating")
+        print("=" * 50)
+        measure_generation(model, seed=42, batch_size=10)
 
-    print("\n" + "=" * 50)
-    print("EXPORT: generating + writing, into targets")
-    print("=" * 50)
-    timings = export_for_targets(model, model.spec.targets)
+        print("\n" + "=" * 50)
+        print("EXPORT: generating + writing, into targets")
+        print("=" * 50)
+        timings = export_for_targets(model, model.spec.targets)
 
-    print("\n" + "=" * 50)
-    print("Time:")
-    print("=" * 50)
-    for target, t in timings.items():
-        for key, duration in t.items():
-            print(f"  {target} [{key}]: {duration:.4f}s")
+        print("\n" + "=" * 50)
+        print(f"Time for {test_case.name}:")
+        print("=" * 50)
+        for target, t in timings.items():
+            for key, duration in t.items():
+                print(f"  {target} [{key}]: {duration:.4f}s")
 
 
 if __name__ == "__main__":
