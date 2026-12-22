@@ -1,3 +1,4 @@
+import time
 from typing import Dict, List, Any, Iterator, Tuple
 
 from model.classes import IntType, FloatType, StringType, EnumType, BoolType, DateType
@@ -141,7 +142,7 @@ def _sql_literal(value):
     escaped = str(value).replace("'", "''")
     return f"'{escaped}'"
 
-def run_against_postgres(model, dataset_stream, dsn, add_index= False):
+def run_against_postgres(model, dataset_stream, dsn, add_index=False, stats=None):
     edge_lookup = {e.name: e for e in model.edges}
     conn = psycopg2.connect(dsn)
 
@@ -161,20 +162,30 @@ def run_against_postgres(model, dataset_stream, dsn, add_index= False):
             edge_total = 0
 
             for kind, type_name, batch in dataset_stream:
+                t_prep = time.perf_counter()
                 if kind == "node":
                     query, values = build_node_insert(type_name, batch)
-                    if query:
-                        execute_batch(cur, query, values)
-                        conn.commit()
-                        node_total += len(values)
                 else:
                     edge = edge_lookup[type_name]
                     query, values = build_edge_insert(edge, batch)
-                    if query:
-                        execute_batch(cur, query, values)
-                        conn.commit()
-                        edge_total += len(values)
+                t_db = time.perf_counter()
 
+                if query:
+                    execute_batch(cur, query, values)
+                    conn.commit()
+                t_end = time.perf_counter()
+
+                if stats is not None:
+                    stats.prep += t_db - t_prep
+                    stats.db += t_end - t_db
+
+                if kind == "node":
+                    node_total += len(values)
+                else:
+                    edge_total += len(values)
+
+            if stats is not None:
+                stats.nodes, stats.edges = node_total, edge_total
         print(f"\nFinished. Total: {node_total} nodes, {edge_total} edges.")
     finally:
         conn.close()

@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from typing import Dict, List, Any, Iterator, Tuple
 
 from pymongo import MongoClient
@@ -97,6 +98,7 @@ def run_against_mongo(
     db_name,
     add_index = False,
     clear_existing = True,
+    stats=None,
 ) -> None:
 
     edge_lookup = {e.name: e for e in model.edges}
@@ -122,19 +124,31 @@ def run_against_mongo(
         edge_total = 0
 
         for kind, type_name, batch in dataset_stream:
+            t_prep = time.perf_counter()
             if kind == "node":
                 documents = build_node_documents(batch)
-                if documents:
-                    db[type_name].insert_many(documents)
-                    node_total += len(documents)
+                collection_name = type_name
             else:
                 edge = edge_lookup[type_name]
                 collection_name = _edge_collection_name(edge)
                 documents = build_edge_documents(batch)
-                if documents:
-                    db[collection_name].insert_many(documents)
-                    edge_total += len(documents)
+            t_db = time.perf_counter()
 
+            if documents:
+                db[collection_name].insert_many(documents)
+            t_end = time.perf_counter()
+
+            if stats is not None:
+                stats.prep += t_db - t_prep
+                stats.db += t_end - t_db
+
+            if kind == "node":
+                node_total += len(documents)
+            else:
+                edge_total += len(documents)
+
+        if stats is not None:
+            stats.nodes, stats.edges = node_total, edge_total
         print(f"\nFinihed. Total: {node_total} nodes, {edge_total} edges.")
     finally:
         client.close()

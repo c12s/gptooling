@@ -1,0 +1,11 @@
+test_case,target,size,index,uses_layer_sharing,height_max,repetition,seed,batch_size,gen_s,prep_s,add_s,total_s,rest_s
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,1,42,500,0.007513,0.001062,0.048197,0.128593,0.07182
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,2,42,500,0.006984,0.00092,0.051314,0.164366,0.105148
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,3,42,500,0.007637,0.000956,0.046647,0.148052,0.092813
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,4,42,500,0.007086,0.000982,0.05203,0.163503,0.103405
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,5,42,500,0.007901,0.001026,0.049353,0.134247,0.075967
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,6,42,500,0.008088,0.001187,0.048927,0.169776,0.111574
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,7,42,500,0.00657,0.000811,0.052519,0.146051,0.086151
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,8,42,500,0.008315,0.00085,0.047192,0.152378,0.09602
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,9,42,500,0.007246,0.000817,0.047586,0.135025,0.079377
+test_case_index_notshared_mongo.gg,MongoDB,1000,True,NotShared,5,10,42,500,0.008286,0.001071,0.054647,0.141591,0.077588

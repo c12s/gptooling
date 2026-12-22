@@ -2,11 +2,6 @@ import csv
 import time
 from pathlib import Path
 
-import psycopg2
-from psycopg2 import sql
-from neo4j import GraphDatabase
-from pymongo import MongoClient
-
 import cli
 from export.mongo_exporter import run_against_mongo
 from interpreter.generat_data import generate_dataset_streaming
@@ -14,7 +9,6 @@ from interpreter.validator import validate_model
 
 
 RUNS = 10
-NEO4J_DELETE_BATCH_SIZE = 10_000
 DEFAULT_MODEL = cli.PROJECT_ROOT / "examples" / "example.gg"
 
 
@@ -32,69 +26,8 @@ def normalize_target(target):
         raise ValueError(f"Unsupported database target: {name}") from exc
 
 
-def _edge_table_name(edge):
-    return f"{edge.source.name}_{edge.name}_{edge.target.name}"
-
-
 def clear_database(model, target):
-    if target == "MongoDB":
-        client = MongoClient(cli.MONGO_URI)
-        try:
-            db = client[cli.MONGO_DB_NAME]
-            collection_names = {node.name for node in model.nodes}
-            collection_names.update(_edge_table_name(edge) for edge in model.edges)
-            for collection_name in collection_names:
-                db[collection_name].drop()
-        finally:
-            client.close()
-        return
-
-    if target == "Neo4j":
-        driver = GraphDatabase.driver(
-            cli.NEO4J_URI,
-            auth=(cli.NEO4J_USER, cli.NEO4J_PASSWORD),
-        )
-        try:
-            with driver.session() as session:
-                result = session.run(
-                    "MATCH (n) "
-                    "WHERE any(label IN labels(n) WHERE label IN $labels) "
-                    "AND any(prefix IN $prefixes WHERE n.gen_id STARTS WITH prefix) "
-                    "CALL { WITH n DETACH DELETE n } "
-                    f"IN TRANSACTIONS OF {NEO4J_DELETE_BATCH_SIZE} ROWS",
-                    labels=[node.name for node in model.nodes],
-                    prefixes=[f"{node.name}_" for node in model.nodes],
-                )
-                result.consume()
-        finally:
-            driver.close()
-        return
-
-    if target == "PostgreSQL":
-        conn = psycopg2.connect(cli.POSTGRES_DSN)
-        try:
-            with conn:
-                with conn.cursor() as cursor:
-                    node_tables = []
-                    for node in model.nodes:
-                        cursor.execute(
-                            "SELECT to_regclass(%s)",
-                            (sql.Identifier(node.name).as_string(conn),),
-                        )
-                        if cursor.fetchone()[0] is not None:
-                            node_tables.append(sql.Identifier(node.name))
-
-                    if node_tables:
-                        cursor.execute(
-                            sql.SQL("TRUNCATE TABLE {} CASCADE").format(
-                                sql.SQL(", ").join(node_tables)
-                            )
-                        )
-        finally:
-            conn.close()
-        return
-
-    raise ValueError(f"Unsupported database target: {target}")
+    cli.clear_database(model, target)
 
 
 def run_benchmarks(model_path=DEFAULT_MODEL, output_path=None, runs=RUNS):

@@ -1,3 +1,4 @@
+import time
 from typing import Dict, List, Any, Iterator, Tuple
 from neo4j import GraphDatabase
 #Zahteva: pip install neo4j
@@ -72,7 +73,7 @@ def export_to_file(model, dataset_stream, output_path, add_index=False):
 
     print(f"Queries are saved into: {output_path}")
 
-def run_against_neo4j(model, dataset_stream, uri, user, password, add_index=False):
+def run_against_neo4j(model, dataset_stream, uri, user, password, add_index=False, stats=None):
     edge_lookup = {e.name: e for e in model.edges}
     driver = GraphDatabase.driver(uri, auth=(user, password))
 
@@ -87,18 +88,29 @@ def run_against_neo4j(model, dataset_stream, uri, user, password, add_index=Fals
             edge_total = 0
 
             for kind, type_name, batch in dataset_stream:
+                t_prep = time.perf_counter()
                 if kind == "node":
                     query, params = build_node_query(type_name, batch)
-                    session.run(query, **params)
-                    node_total += len(batch)
                 else:
                     edge = edge_lookup[type_name]
                     query, params = build_edge_query(
                         type_name, edge.source.name, edge.target.name, batch
                     )
-                    session.run(query, **params)
+                t_db = time.perf_counter()
+                session.run(query, **params)
+                t_end = time.perf_counter()
+
+                if stats is not None:
+                    stats.prep += t_db - t_prep
+                    stats.db += t_end - t_db
+
+                if kind == "node":
+                    node_total += len(batch)
+                else:
                     edge_total += len(batch)
 
+            if stats is not None:
+                stats.nodes, stats.edges = node_total, edge_total
         print(f"\nFinished. Total: {node_total} nodes, {edge_total} edges.")
     finally:
         driver.close()
