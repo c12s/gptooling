@@ -1,0 +1,11 @@
+example_count,target,run,elapsed_seconds
+100,MongoDB,1,0.089984
+100,MongoDB,2,0.119095
+100,MongoDB,3,0.100281
+100,MongoDB,4,0.108776
+100,MongoDB,5,0.111199
+100,MongoDB,6,0.111352
+100,MongoDB,7,0.073784
+100,MongoDB,8,0.101311
+100,MongoDB,9,0.108928
+100,MongoDB,10,0.080568

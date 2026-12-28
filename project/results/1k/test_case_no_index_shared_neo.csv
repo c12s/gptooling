@@ -1,0 +1,11 @@
+test_case,target,size,index,uses_layer_sharing,height_max,repetition,seed,batch_size,gen_s,prep_s,add_s,total_s,rest_s
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,1,42,500,0.007546,0.001045,0.119661,0.130015,0.001763
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,2,42,500,0.006976,0.001038,0.15394,0.164947,0.002993
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,3,42,500,0.007585,0.00212,0.124453,0.136517,0.002359
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,4,42,500,0.008962,0.001523,0.14235,0.154934,0.0021
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,5,42,500,0.006282,0.000802,0.137065,0.146501,0.002352
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,6,42,500,0.008105,0.001998,0.133252,0.146508,0.003152
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,7,42,500,0.008793,0.001141,0.148146,0.162004,0.003923
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,8,42,500,0.006953,0.001833,0.090786,0.101773,0.002201
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,9,42,500,0.007798,0.000739,0.118955,0.129043,0.00155
+test_case_no_index_shared_neo.gg,Neo4j,1000,False,Shared,5,10,42,500,0.008822,0.001026,0.104333,0.116435,0.002253

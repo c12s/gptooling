@@ -1,0 +1,27 @@
+schema:
+    node User:
+    node Namespace:
+    node Chart:
+    node ChartVersion:
+    node Layer:
+        properties:
+            kind: enum("stored_procedure", "trigger", "dataspace", "event", "entrypoint", "cmd")
+
+    edge OWNS:
+        from User to Namespace
+        cardinality: 1..1
+
+    edge CONTAINS:
+        from Chart to ChartVersion
+        cardinality: 1..1
+
+    edge HAS_LAYER:
+        from ChartVersion to Layer
+        cardinality: 1..1
+
+generate:
+    GENERATE 20
+    FOR Neo4J, PostgreSQL, MongoDB
+    WHERE 20% User, 20% Namespace, 20% Chart, 20% ChartVersion, 20% Layer
+    USE OWNS: Shared, CONTAINS: Shared, HAS_LAYER: Shared
+    INDEX true

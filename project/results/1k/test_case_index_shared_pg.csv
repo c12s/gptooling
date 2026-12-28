@@ -1,0 +1,11 @@
+test_case,target,size,index,uses_layer_sharing,height_max,repetition,seed,batch_size,gen_s,prep_s,add_s,total_s,rest_s
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,1,42,500,0.006564,0.001097,0.070579,0.121313,0.043073
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,2,42,500,0.006113,0.000849,0.06747,0.113239,0.038807
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,3,42,500,0.006134,0.000894,0.071034,0.114433,0.036371
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,4,42,500,0.006906,0.000968,0.068582,0.111744,0.035288
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,5,42,500,0.006314,0.000977,0.073454,0.12358,0.042835
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,6,42,500,0.00709,0.001138,0.082756,0.136126,0.045142
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,7,42,500,0.007636,0.001318,0.073221,0.122214,0.040039
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,8,42,500,0.006939,0.000826,0.067455,0.117586,0.042366
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,9,42,500,0.006619,0.000797,0.06376,0.111504,0.040328
+test_case_index_shared_pg.gg,PostgreSQL,1000,True,Shared,5,10,42,500,0.006191,0.000829,0.063276,0.113172,0.042876

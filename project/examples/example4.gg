@@ -1,0 +1,39 @@
+schema:
+    node User:
+    node Namespace:
+    node Chart:
+    node ChartVersion:
+    node Layer:
+        properties:
+            kind: enum("stored_procedure", "trigger", "dataspace", "event")
+    node Entrypoint:
+        properties:
+            kind: enum("entrypoint", "cmd")
+
+    edge OWNS:
+        from User to Namespace
+        cardinality: 1..1
+    edge NAMESPACE_CHART:
+        from Namespace to Chart
+        cardinality: 1..1
+    edge CONTAINS:
+        from Chart to ChartVersion
+        cardinality: 1..1
+    edge USES_LAYER:
+        from ChartVersion to Layer
+        cardinality: 1..1
+    edge NEXT:
+        from Layer to Layer
+        cardinality: 0..1
+        constraint: acyclic no_self_loop
+    edge CALLS:
+        from Entrypoint to Layer
+        cardinality: 1..1
+
+generate:
+    GENERATE 100
+    FOR Neo4j
+    WHERE 15% User, 15% Namespace, 15% Chart, 15% ChartVersion, 30% Layer, 10% Entrypoint
+    USE OWNS: NotShared, NAMESPACE_CHART: NotShared, CONTAINS: NotShared, USES_LAYER: Shared
+    HEIGHT 3..5
+    INDEX false

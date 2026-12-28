@@ -1,0 +1,11 @@
+test_case,target,size,index,uses_layer_sharing,height_max,repetition,seed,batch_size,gen_s,prep_s,add_s,total_s,rest_s
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,1,42,500,0.00809,0.00091,0.064033,0.179709,0.106676
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,2,42,500,0.008206,0.000994,0.047547,0.147592,0.090845
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,3,42,500,0.006968,0.001141,0.049926,0.172568,0.114532
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,4,42,500,0.00863,0.001536,0.056157,0.129801,0.063478
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,5,42,500,0.007969,0.001177,0.049498,0.153034,0.09439
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,6,42,500,0.00676,0.000925,0.048859,0.119254,0.06271
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,7,42,500,0.006721,0.000991,0.04824,0.118154,0.062201
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,8,42,500,0.007052,0.001044,0.055856,0.136204,0.072251
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,9,42,500,0.007613,0.001011,0.051881,0.123206,0.062701
+test_case_index_shared_mongo.gg,MongoDB,1000,True,Shared,5,10,42,500,0.007182,0.001099,0.052108,0.131219,0.07083

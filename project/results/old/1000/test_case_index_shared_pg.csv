@@ -1,0 +1,11 @@
+example_count,target,run,elapsed_seconds
+1000,PostgreSQL,1,0.155502
+1000,PostgreSQL,2,0.149310
+1000,PostgreSQL,3,0.165034
+1000,PostgreSQL,4,0.155887
+1000,PostgreSQL,5,0.169638
+1000,PostgreSQL,6,0.142130
+1000,PostgreSQL,7,0.149072
+1000,PostgreSQL,8,0.179275
+1000,PostgreSQL,9,0.158714
+1000,PostgreSQL,10,0.157409

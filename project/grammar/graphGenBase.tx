@@ -8,8 +8,8 @@ GraphGenModel:
 
 NodeDef:
     'node' name=ID ':'
-        'properties:'
-            properties+=PropertyDef
+        ('properties:'
+            properties+=PropertyDef)?
 ;
 
 EdgeDef:
@@ -61,7 +61,7 @@ CardMax:
 ;
 
 ConstraintKind:
-    'acyclic' | 'unique' | 'no_self_loop'
+    'acyclic' | 'unique' | 'no_self_loop' | 'covering'
 ;
 
 GenerateSpec:
@@ -69,7 +69,12 @@ GenerateSpec:
     'FOR' targets+=DBTarget[',']
     'WHERE' percentages+=ClassPercentage[',']
     'USE' sharing+=SharingSpec[',']
-    ('ADD' 'Index')?
+    ('HEIGHT' height=HeightDef)?
+    ('INDEX' index=BOOL)?
+;
+
+HeightDef:
+    (min=INT '..')? max=INT
 ;
 
 DataAmount:
@@ -81,7 +86,7 @@ DataUnit:
 ;
 
 DBTarget:
-    'Neo4J' | 'PostgreSQL' | 'MongoDB'
+    'Neo4J' | 'Neo4j' | 'PostgreSQL' | 'MongoDB'
 ;
 
 ClassPercentage:
